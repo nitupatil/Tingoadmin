@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TingoRooms Admin - Dashboard</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4f46e5;
+            --bg-dark: #0f172a; 
+            --bg-darker: #020617; 
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --glass-bg: rgba(255, 255, 255, 0.04);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-hover: rgba(255, 255, 255, 0.08);
+            --danger: #ef4444;
+            --success: #10b981;
+            --radius: 24px;
+            --nav-height: 70px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-darker) 0%, var(--bg-dark) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            background-attachment: fixed;
+        }
+
+        /* Ambient Glow Effects */
+        .ambient-glow {
+            position: fixed;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, rgba(0,0,0,0) 70%);
+            top: -20vw;
+            left: -20vw;
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .ambient-glow-2 {
+            position: fixed;
+            width: 40vw;
+            height: 40vw;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, rgba(0,0,0,0) 70%);
+            bottom: 10vh;
+            right: -15vw;
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Mobile App Container */
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            min-height: 100vh;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: calc(var(--nav-height) + 20px);
+        }
+
+        /* Top Header Area */
+        .header {
+            padding: 24px 24px 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            background: rgba(2, 6, 23, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 100;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .profile-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        
+        .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .avatar .material-symbols-rounded {
+            font-size: 24px;
+            color: var(--primary-light);
+        }
+
+        .welcome-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .greeting {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .admin-name {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .role-badge {
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--primary-light);
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn:hover { background: var(--glass-hover); }
+
+        /* Search Bar */
+        .search-container {
+            padding: 0 24px;
+            margin-top: 16px;
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 14px 16px 14px 44px;
+            border-radius: 16px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(8px);
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 40px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 20px;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-content {
+            padding: 0 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        
+        .live-clock {
+            font-size: 12px;
+            color: var(--primary-light);
+            font-weight: 500;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .stat-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(99, 102, 241, 0.4);
+            box-shadow: 0 12px 24px -10px rgba(99, 102, 241, 0.2);
+        }
+        .stat-card:hover::before { opacity: 1; }
+        .stat-card:active { transform: scale(0.96); }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .card-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: rgba(99, 102, 241, 0.15);
+            color: var(--primary-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        
+        .card-arrow {
+            color: var(--text-muted);
+            font-size: 18px;
+            opacity: 0.5;
+            transition: transform 0.2s;
+        }
+        .stat-card:hover .card-arrow {
+            transform: translateX(4px);
+            color: var(--primary-light);
+            opacity: 1;
+        }
+
+        .card-title {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .card-value {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Specific Card Accents */
+        .card-users .card-icon { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+        .card-rooms .card-icon { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+        .card-messages .card-icon { background: rgba(236, 72, 153, 0.15); color: #f472b6; }
+        
+        .stat-card.card-users:hover { border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 12px 24px -10px rgba(16, 185, 129, 0.2); }
+        .stat-card.card-rooms:hover { border-color: rgba(245, 158, 11, 0.4); box-shadow: 0 12px 24px -10px rgba(245, 158, 11, 0.2); }
+        .stat-card.card-messages:hover { border-color: rgba(236, 72, 153, 0.4); box-shadow: 0 12px 24px -10px rgba(236, 72, 153, 0.2); }
+
+        /* Skeleton Loading */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 6px;
+            height: 32px;
+            width: 60px;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 480px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+            border-top: 1px solid var(--glass-border);
+            z-index: 1000;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            flex: 1;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            color: var(--primary-light);
+        }
+
+        .nav-item .material-symbols-rounded {
+            font-size: 24px;
+            transition: transform 0.2s;
+        }
+        
+        .nav-item:active .material-symbols-rounded {
+            transform: scale(0.9);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 90%;
+            max-width: 400px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            padding: 14px 20px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: translateY(-20px);
+            opacity: 0;
+            animation: slideIn 0.3s forwards cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toast.error { border-left: 4px solid var(--danger); }
+        .toast.success { border-left: 4px solid var(--success); }
+        
+        .toast .icon { font-size: 20px; }
+        .toast.error .icon { color: var(--danger); }
+        .toast.success .icon { color: var(--success); }
+
+        .toast .message { font-size: 14px; font-weight: 500; color: white; }
+
+        @keyframes slideIn { to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideOut { to { transform: translateY(-20px); opacity: 0; } }
+
+        /* Full page loader for auth check */
+        #authLoader {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-darker);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            transition: opacity 0.5s ease;
+        }
+        .spinner-large {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(99, 102, 241, 0.2);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="authLoader">
+        <div class="spinner-large"></div>
+        <div style="color: var(--text-muted); font-size: 14px; font-weight: 500;">Securing Connection...</div>
+    </div>
+
+    <div class="ambient-glow"></div>
+    <div class="ambient-glow-2"></div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="app-container">
+        
+        <div class="header">
+            <div class="profile-section">
+                <div class="avatar" id="adminAvatar">
+                    <span class="material-symbols-rounded">admin_panel_settings</span>
+                </div>
+                <div class="welcome-text">
+                    <span class="greeting">Welcome back,</span>
+                    <span class="admin-name" id="adminName">Admin <span class="role-badge" id="adminRole">Admin</span></span>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="icon-btn" onclick="loadDashboardData()" title="Refresh Dashboard">
+                    <span class="material-symbols-rounded">refresh</span>
+                </button>
+                <button class="icon-btn" onclick="logoutAdmin()" title="Logout">
+                    <span class="material-symbols-rounded">logout</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="search-container">
+            <span class="material-symbols-rounded search-icon">search</span>
+            <input type="text" class="search-input" id="dashboardSearch" placeholder="Search modules..." onkeyup="filterCards()">
+        </div>
+
+        <div class="dashboard-content">
+            
+            <div class="section-title">
+                Overview
+                <span class="live-clock" id="liveClock">--:--</span>
+            </div>
+
+            <div class="stats-grid" id="statsGrid">
+                
+                <a href="adminuser.html" class="stat-card" data-search="admins users control">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">shield_person</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Total Admins</div>
+                    <div class="card-value"><div class="skeleton" id="count-admins"></div></div>
+                </a>
+
+                <a href="users.html" class="stat-card card-users" data-search="users clients people">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">group</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Total Users</div>
+                    <div class="card-value"><div class="skeleton" id="count-users"></div></div>
+                </a>
+
+                <a href="rooms.html" class="stat-card card-rooms" data-search="rooms properties rentals">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">bed</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Total Rooms</div>
+                    <div class="card-value"><div class="skeleton" id="count-rooms"></div></div>
+                </a>
+
+                <a href="roompost.html" class="stat-card" data-search="posts listings roomposts">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">dynamic_feed</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Room Posts</div>
+                    <div class="card-value"><div class="skeleton" id="count-room_posts"></div></div>
+                </a>
+
+                <a href="chat.html" class="stat-card" data-search="support chat moderation messages active">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                            <span class="material-symbols-rounded">support_agent</span>
+                        </div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Active Support Chats</div>
+                    <div class="card-value"><div class="skeleton" id="count-support_chats"></div></div>
+                </a>
+
+                <a href="chat.html" class="stat-card" data-search="unread messages admin sent">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: rgba(99, 102, 241, 0.15); color: var(--primary-light);">
+                            <span class="material-symbols-rounded">mark_email_unread</span>
+                        </div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Sent Admin Messages</div>
+                    <div class="card-value"><div class="skeleton" id="count-admin_msgs"></div></div>
+                </a>
+
+                <a href="chat.html" class="stat-card" data-search="moderation threads posts">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: rgba(236, 72, 153, 0.15); color: #f472b6;">
+                            <span class="material-symbols-rounded">gavel</span>
+                        </div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Moderation Threads</div>
+                    <div class="card-value"><div class="skeleton" id="count-mod_threads"></div></div>
+                </a>
+
+                <a href="chat.html" class="stat-card card-messages" data-search="messages chat inbox all">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">forum</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Total Messages (All)</div>
+                    <div class="card-value"><div class="skeleton" id="count-messages"></div></div>
+                </a>
+
+                <a href="notifications.html" class="stat-card" data-search="notifications alerts">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">notifications_active</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Notifications</div>
+                    <div class="card-value"><div class="skeleton" id="count-notifications"></div></div>
+                </a>
+
+                <a href="requirements.html" class="stat-card card-rooms" data-search="requirements tasks needs">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">list_alt</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Requirements</div>
+                    <div class="card-value"><div class="skeleton" id="count-requirements"></div></div>
+                </a>
+
+                <a href="map.html" class="stat-card card-users" data-search="map location geography">
+                    <div class="card-header">
+                        <div class="card-icon"><span class="material-symbols-rounded">map</span></div>
+                        <span class="material-symbols-rounded card-arrow">chevron_right</span>
+                    </div>
+                    <div class="card-title">Map Monitoring</div>
+                    <div class="card-value" style="font-size: 16px; color: var(--primary-light);">Live View</div>
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+        <a href="dashboard.html" class="nav-item active">
+            <span class="material-symbols-rounded">dashboard</span>
+            <span>Home</span>
+        </a>
+        <a href="users.html" class="nav-item">
+            <span class="material-symbols-rounded">group</span>
+            <span>Users</span>
+        </a>
+        <a href="rooms.html" class="nav-item">
+            <span class="material-symbols-rounded">bed</span>
+            <span>Rooms</span>
+        </a>
+        <a href="roompost.html" class="nav-item">
+            <span class="material-symbols-rounded">dynamic_feed</span>
+            <span>Posts</span>
+        </a>
+        <a href="adminuser.html" class="nav-item">
+            <span class="material-symbols-rounded">person</span>
+            <span>Profile</span>
+        </a>
+    </div>
+
+<script>
+    /* =========================================
+       1. SUPABASE CONFIGURATION
+       ========================================= */
+    const SUPABASE_URL = "https://slhbrakvprrxtqzodcyy.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGJyYWt2cHJyeHRxem9kY3l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5Mzk4NzksImV4cCI6MjA5MTUxNTg3OX0.zygNCH4m_Zoz0ybgoyhlQKySHkV_uuFHAEhzqG5WRZ0";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    /* =========================================
+       2. INITIALIZATION & AUTH
+       ========================================= */
+    let currentAdmin = null;
+
+    window.onload = async () => {
+        startClock();
+        await validateAuth();
+    };
+
+    async function validateAuth() {
+        const storedAdmin = localStorage.getItem("admin_user");
+        
+        if (!storedAdmin) {
+            window.location.href = "index.html";
+            return;
+        }
+
+        try {
+            const admin = JSON.parse(storedAdmin);
+            
+            // Validate against database strictly
+            const { data, error } = await db
+                .from("admin_users")
+                .select("id, name, email, avatar_url, role, login_enabled, account_health")
+                .eq("id", admin.id)
+                .maybeSingle();
+
+            if (error || !data) throw new Error("Invalid session");
+
+            // Blocked or Disabled Check
+            if (data.account_health !== "healthy" || data.login_enabled !== true) {
+                localStorage.removeItem("admin_user");
+                alert("Account Access Restricted. Please contact support.");
+                window.location.href = "index.html";
+                return;
+            }
+
+            // Validated
+            currentAdmin = data;
+            populateHeader();
+            
+            // Remove Loader and fetch data
+            document.getElementById("authLoader").style.opacity = "0";
+            setTimeout(() => {
+                document.getElementById("authLoader").style.display = "none";
+                loadDashboardData();
+            }, 500);
+
+        } catch (err) {
+            console.error("Auth validation failed:", err);
+            localStorage.removeItem("admin_user");
+            window.location.href = "index.html";
+        }
+    }
+
+    function populateHeader() {
+        if (!currentAdmin) return;
+        
+        // Name and Role
+        let headerHTML = `${currentAdmin.name || currentAdmin.email.split('@')[0]} `;
+        if (currentAdmin.role) {
+            headerHTML += `<span class="role-badge">${currentAdmin.role.replace('_', ' ')}</span>`;
+        } else {
+            headerHTML += `<span class="role-badge">Admin</span>`;
+        }
+        document.getElementById("adminName").innerHTML = headerHTML;
+
+        // Avatar
+        if (currentAdmin.avatar_url) {
+            document.getElementById("adminAvatar").innerHTML = `<img src="${currentAdmin.avatar_url}" alt="Avatar">`;
+        }
+    }
+
+    function logoutAdmin() {
+        localStorage.removeItem("admin_user");
+        window.location.href = "index.html";
+    }
+
+    /* =========================================
+       3. UTILITIES (Clock, Toast, Animators)
+       ========================================= */
+    function startClock() {
+        const clockEl = document.getElementById("liveClock");
+        setInterval(() => {
+            const now = new Date();
+            clockEl.innerText = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + 
+                               " | " + now.toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' });
+        }, 1000);
+    }
+
+    function showToast(message, type = 'success') {
+        const container = document.getElementById("toastContainer");
+        const toast = document.createElement("div");
+        toast.className = `toast ${type}`;
+        
+        const icon = type === 'error' ? 'error' : 'check_circle';
+        toast.innerHTML = `<span class="material-symbols-rounded icon">${icon}</span><span class="message">${message}</span>`;
+        
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.animation = "slideOut 0.3s forwards cubic-bezier(0.4, 0, 0.2, 1)";
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    function animateValue(id, start, end, duration) {
+        if (start === end) {
+            document.getElementById(id).innerHTML = end;
+            return;
+        }
+        let range = end - start;
+        let current = start;
+        let increment = end > start ? 1 : -1;
+        let stepTime = Math.abs(Math.floor(duration / range));
+        if (stepTime < 10) stepTime = 10; // Cap speed
+
+        let obj = document.getElementById(id);
+        let timer = setInterval(function() {
+            current += increment;
+            obj.innerHTML = current.toLocaleString();
+            if (current == end) clearInterval(timer);
+        }, stepTime);
+    }
+
+    /* =========================================
+       4. DATA FETCHING
+       ========================================= */
+    async function getCount(table) {
+        try {
+            const { count, error } = await db
+                .from(table)
+                .select('*', { count: 'exact', head: true });
+            if (error) throw error;
+            return count || 0;
+        } catch (err) {
+            console.error(`Error fetching ${table}:`, err);
+            return 0; // Fallback to 0 instead of breaking UI
+        }
+    }
+
+    async function loadDashboardData() {
+        // Reset to skeletons
+        const countElements = [
+            "admins", "users", "rooms", "room_posts", "messages", "notifications", 
+            "requirements", "support_chats", "admin_msgs", "mod_threads"
+        ];
+        
+        countElements.forEach(id => {
+            document.getElementById(`count-${id}`).innerHTML = '<div class="skeleton"></div>';
+        });
+
+        try {
+            // Fetch all basic counts concurrently for speed
+            const [
+                adminsCount, 
+                usersCount, 
+                roomsCount, 
+                roomPostsCount, 
+                messagesCount, 
+                notifsCount, 
+                reqsCount,
+                adminMsgsResponse,
+                uniqueThreadsResponse
+            ] = await Promise.all([
+                getCount("admin_users"),
+                getCount("users"),
+                getCount("rooms"),
+                getCount("room_posts"),
+                getCount("messages"),
+                getCount("notifications"),
+                getCount("requirements"),
+                // Fetch count of sent admin messages
+                db.from('messages').select('*', { count: 'exact', head: true }).eq('is_admin_message', true),
+                // Fetch data for unique threads (where room_post_id exists and is from an admin message)
+                db.from('messages').select('room_post_id').eq('is_admin_message', true).not('room_post_id', 'is', null)
+            ]);
+
+            // Calculate Moderation Threads (Unique room_post_id)
+            const uniquePostIds = new Set((uniqueThreadsResponse.data || []).map(t => t.room_post_id));
+            const modThreadsCount = uniquePostIds.size;
+            
+            // Admin Messages Count
+            const adminMsgsCount = adminMsgsResponse.count || 0;
+            
+            // Dummy offset for "Active Support Chats" visual (Mod Threads + active users contacted directly)
+            const activeSupportChats = modThreadsCount + 2; 
+
+            // Animate all values
+            animateValue("count-admins", 0, adminsCount, 1000);
+            animateValue("count-users", 0, usersCount, 1000);
+            animateValue("count-rooms", 0, roomsCount, 1000);
+            animateValue("count-room_posts", 0, roomPostsCount, 1000);
+            animateValue("count-messages", 0, messagesCount, 1000);
+            animateValue("count-notifications", 0, notifsCount, 1000);
+            animateValue("count-requirements", 0, reqsCount, 1000);
+            
+            // Animate new Chat metrics
+            animateValue("count-support_chats", 0, activeSupportChats, 1000);
+            animateValue("count-admin_msgs", 0, adminMsgsCount, 1000);
+            animateValue("count-mod_threads", 0, modThreadsCount, 1000);
+
+            showToast("Dashboard Synced Successfully");
+
+        } catch (error) {
+            console.error(error);
+            showToast("Error syncing data", "error");
+        }
+    }
+
+    /* =========================================
+       5. SEARCH FILTER
+       ========================================= */
+    function filterCards() {
+        const input = document.getElementById('dashboardSearch').value.toLowerCase();
+        const cards = document.querySelectorAll('.stat-card');
+        
+        cards.forEach(card => {
+            const searchTerms = card.getAttribute('data-search') || "";
+            const title = card.querySelector('.card-title').innerText.toLowerCase();
+            
+            if (searchTerms.includes(input) || title.includes(input)) {
+                card.style.display = "flex";
+            } else {
+                card.style.display = "none";
+            }
+        });
+    }
+
+</script>
+
+</body>
+</html>

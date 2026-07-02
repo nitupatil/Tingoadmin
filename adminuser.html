@@ -1,0 +1,924 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TingoRooms Admin - Management</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --bg-dark: #0f172a; 
+            --bg-darker: #020617; 
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --glass-bg: rgba(255, 255, 255, 0.04);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --deleted: #6b7280;
+            --radius: 24px;
+            --nav-height: 70px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-darker) 0%, var(--bg-dark) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            background-attachment: fixed;
+        }
+
+        /* Ambient Glow */
+        .ambient-glow {
+            position: fixed;
+            width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, rgba(0,0,0,0) 70%);
+            top: -20vw; right: -20vw; border-radius: 50%; z-index: 0; pointer-events: none;
+        }
+
+        .app-container {
+            width: 100%; max-width: 480px; min-height: 100vh;
+            position: relative; z-index: 1; display: flex; flex-direction: column;
+            padding-bottom: calc(var(--nav-height) + 20px);
+        }
+
+        /* Top Header */
+        .header {
+            padding: 24px 24px 16px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(2, 6, 23, 0.85);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .header-profile { display: flex; align-items: center; gap: 12px; }
+        .header-avatar {
+            width: 44px; height: 44px; border-radius: 14px;
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .header-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .header-info { display: flex; flex-direction: column; }
+        .header-name { font-size: 16px; font-weight: 700; }
+        .header-role { font-size: 12px; color: var(--primary-light); font-weight: 500; }
+        
+        .header-stats { text-align: right; }
+        .stat-count { font-size: 20px; font-weight: 700; color: white; }
+        .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+
+        /* Tools (Search & Filter) */
+        .tools-section { padding: 16px 24px; display: flex; gap: 12px; }
+        .search-box {
+            flex: 1; position: relative;
+        }
+        .search-box input {
+            width: 100%; background: var(--glass-bg); border: 1px solid var(--glass-border);
+            color: white; padding: 12px 16px 12px 40px; border-radius: 14px; font-size: 14px; outline: none;
+        }
+        .search-box input:focus { border-color: var(--primary); }
+        .search-box .material-symbols-rounded {
+            position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+            color: var(--text-muted); font-size: 20px;
+        }
+        .filter-btn {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            color: white; width: 44px; border-radius: 14px; display: flex;
+            align-items: center; justify-content: center; cursor: pointer;
+        }
+
+        /* Admin List */
+        .admin-list { padding: 0 24px; display: flex; flex-direction: column; gap: 16px; }
+        
+        .admin-card {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            border-radius: var(--radius); padding: 16px; display: flex; gap: 16px;
+            align-items: center; backdrop-filter: blur(10px); transition: transform 0.2s;
+            position: relative; overflow: hidden;
+        }
+        .admin-card.is-deleted { opacity: 0.6; filter: grayscale(0.5); }
+        .admin-card:active { transform: scale(0.98); }
+        
+        .card-avatar {
+            width: 50px; height: 50px; border-radius: 16px; flex-shrink: 0;
+            background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center;
+        }
+        .card-avatar img { width: 100%; height: 100%; border-radius: 16px; object-fit: cover; }
+        
+        .card-details { flex: 1; min-width: 0; }
+        .card-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px;}
+        .card-email { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .badge {
+            font-size: 10px; padding: 3px 8px; border-radius: 6px; font-weight: 600; text-transform: uppercase;
+        }
+        .badge.role { background: rgba(99, 102, 241, 0.15); color: var(--primary-light); border: 1px solid rgba(99, 102, 241, 0.3); }
+        .badge.active { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge.blocked { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge.deleted { background: rgba(107, 114, 128, 0.15); color: var(--deleted); border: 1px solid rgba(107, 114, 128, 0.3); }
+
+        .more-btn {
+            background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 8px;
+        }
+
+        /* FAB */
+        .fab {
+            position: fixed; bottom: calc(var(--nav-height) + 20px); right: 20px;
+            width: 56px; height: 56px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, #4338ca 100%);
+            color: white; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 25px rgba(99, 102, 241, 0.4); cursor: pointer; z-index: 90;
+            transition: transform 0.2s;
+        }
+        .fab:active { transform: scale(0.9); }
+        .fab .material-symbols-rounded { font-size: 28px; }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(8px);
+            z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        
+        .modal-content {
+            width: 100%; max-width: 400px; transform: translateY(20px); transition: transform 0.3s;
+            background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius);
+            padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); backdrop-filter: blur(16px);
+        }
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+        
+        /* Action Sheet Bottom Modal */
+        .action-sheet {
+            align-items: flex-end; padding: 0;
+        }
+        .action-sheet .modal-content {
+            border-radius: 24px 24px 0 0; padding: 24px 24px 40px 24px; transform: translateY(100%);
+        }
+        .action-sheet.active .modal-content { transform: translateY(0); }
+
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .close-btn { background: none; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; }
+
+        /* Forms */
+        .input-group { margin-bottom: 16px; position: relative; }
+        .input-group input, .input-group select {
+            width: 100%; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border);
+            color: white; padding: 14px 16px 14px 44px; border-radius: 12px; outline: none; font-size: 14px;
+        }
+        .input-group select option { background: var(--bg-dark); color: white; }
+        .input-group .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        
+        .btn {
+            width: 100%; padding: 14px; background: var(--primary); color: white;
+            border: none; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        .btn.danger { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .btn:disabled { opacity: 0.7; pointer-events: none; }
+
+        /* Action Sheet Buttons */
+        .action-item {
+            width: 100%; padding: 16px; background: rgba(255,255,255,0.05); border: none;
+            color: white; display: flex; align-items: center; gap: 12px; border-radius: 12px;
+            margin-bottom: 12px; font-size: 15px; font-weight: 500; cursor: pointer;
+        }
+        .action-item.danger { color: #f87171; background: rgba(239, 68, 68, 0.1); }
+        
+        /* Logs Viewer CSS */
+        .log-list { max-height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
+        .log-list::-webkit-scrollbar { width: 4px; }
+        .log-list::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 4px; }
+        .log-item { background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); padding: 14px; border-radius: 12px; }
+        .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .log-action { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(99, 102, 241, 0.15); color: var(--primary-light); font-weight: bold; }
+        .log-date { font-size: 11px; color: var(--text-muted); }
+        .log-details { font-size: 13px; color: white; margin-bottom: 8px; line-height: 1.4; }
+        .log-footer { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+        .log-footer .material-symbols-rounded { font-size: 14px; }
+
+        /* Skeletons */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+            background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 8px;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%; max-width: 480px;
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(20px);
+            display: flex; justify-content: space-around; padding: 12px 0 20px 0;
+            border-top: 1px solid var(--glass-border); z-index: 1000;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            color: var(--text-muted); font-size: 11px; font-weight: 500; text-decoration: none;
+        }
+        .nav-item.active, .nav-item:hover { color: var(--primary-light); }
+        
+        /* Loading Overlay & Toast */
+        #authLoader {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg-darker);
+            z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .spinner { width: 40px; height: 40px; border: 3px solid rgba(99, 102, 241, 0.2); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast-container { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
+        .toast { background: rgba(15, 23, 42, 0.95); border: 1px solid var(--glass-border); padding: 14px 20px; border-radius: 12px; display: flex; align-items: center; gap: 12px; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: slideIn 0.3s forwards; }
+        .toast.success { border-left: 4px solid var(--success); } .toast.error { border-left: 4px solid var(--danger); }
+        @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Password Strength */
+        .strength-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1); margin-top: 8px; overflow: hidden; }
+        .strength-fill { height: 100%; width: 0; transition: all 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div id="authLoader">
+        <div class="spinner"></div>
+        <div style="margin-top: 16px; color: var(--text-muted);">Verifying Access...</div>
+    </div>
+
+    <div class="ambient-glow"></div>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="app-container">
+        
+        <div class="header">
+            <div class="header-profile">
+                <div class="header-avatar" id="currentAvatar">
+                    <span class="material-symbols-rounded">person</span>
+                </div>
+                <div class="header-info">
+                    <span class="header-name" id="currentName">Admin</span>
+                    <span class="header-role" id="currentRole">Loading...</span>
+                </div>
+            </div>
+            <div class="header-stats">
+                <div class="stat-count" id="totalCount">0</div>
+                <div class="stat-label">Admins</div>
+            </div>
+        </div>
+
+        <div class="tools-section">
+            <div class="search-box">
+                <span class="material-symbols-rounded icon">search</span>
+                <input type="text" id="searchInput" placeholder="Search by name or email..." onkeyup="renderAdmins()">
+            </div>
+            <div class="filter-btn" onclick="toggleFilter()" title="Filter Active">
+                <span class="material-symbols-rounded">filter_list</span>
+            </div>
+        </div>
+
+        <div class="admin-list" id="adminList">
+            </div>
+
+        <div class="fab" onclick="openAddModal()">
+            <span class="material-symbols-rounded">add</span>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <a href="dashboard.html" class="nav-item"><span class="material-symbols-rounded">dashboard</span><span>Home</span></a>
+        <a href="users.html" class="nav-item"><span class="material-symbols-rounded">group</span><span>Users</span></a>
+        <a href="rooms.html" class="nav-item"><span class="material-symbols-rounded">bed</span><span>Rooms</span></a>
+        <a href="adminuser.html" class="nav-item active"><span class="material-symbols-rounded">shield_person</span><span>Admins</span></a>
+        <a href="adminuser.html" class="nav-item"><span class="material-symbols-rounded">person</span><span>Profile</span></a>
+    </div>
+
+    <div class="modal-overlay action-sheet" id="actionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="actionAdminName">Manage Admin</h3>
+                <button class="close-btn" onclick="closeModal('actionModal')"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            
+            <button class="action-item" onclick="fetchAndShowLogs()">
+                <span class="material-symbols-rounded">history</span> View Activity Logs
+            </button>
+            
+            <button class="action-item" id="passBtn" onclick="initiateChangePassword()">
+                <span class="material-symbols-rounded">lock_reset</span> Change Password
+            </button>
+            
+            <button class="action-item" id="blockBtn" onclick="toggleBlockStatus()">
+                <span class="material-symbols-rounded">block</span> Suspend Access
+            </button>
+            
+            <button class="action-item danger" id="delBtn" onclick="initiateDelete()">
+                <span class="material-symbols-rounded">delete</span> Delete Administrator
+            </button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="logsModal">
+        <div class="modal-content" style="max-height: 80vh; display:flex; flex-direction:column;">
+            <div class="modal-header">
+                <h3 class="modal-title">Admin Activity Log</h3>
+                <button class="close-btn" onclick="closeModal('logsModal')"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div class="log-list" id="logContent">
+                </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="addModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">New Administrator</h3>
+                <button class="close-btn" onclick="closeModal('addModal')"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <form onsubmit="initiateAddAdmin(event)">
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">person</span>
+                    <input type="text" id="addName" placeholder="Full Name" required>
+                </div>
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">mail</span>
+                    <input type="email" id="addEmail" placeholder="Email Address" required>
+                </div>
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">call</span>
+                    <input type="text" id="addMobile" placeholder="Mobile Number">
+                </div>
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">admin_panel_settings</span>
+                    <select id="addRole" required>
+                        <option value="admin">Admin</option>
+                        <option value="super_admin">Super Admin</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">lock</span>
+                    <input type="password" id="addPassword" placeholder="Temporary Password" required onkeyup="checkPasswordStrength(this.value, 'addStrength')">
+                    <div class="strength-bar"><div class="strength-fill" id="addStrength"></div></div>
+                </div>
+                <button type="submit" class="btn" id="addBtn">Continue to Security Check</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="passModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Reset Password</h3>
+                <button class="close-btn" onclick="closeModal('passModal')"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <form onsubmit="confirmChangePassword(event)">
+                <div class="input-group">
+                    <span class="material-symbols-rounded icon">lock</span>
+                    <input type="password" id="newPass" placeholder="New Password" required onkeyup="checkPasswordStrength(this.value, 'passStrength')">
+                    <div class="strength-bar"><div class="strength-fill" id="passStrength"></div></div>
+                </div>
+                <button type="submit" class="btn">Trigger Security OTP</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="otpModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Security Verification</h3>
+                <button class="close-btn" onclick="closeModal('otpModal')"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; text-align: center;">
+                To authorize this action, please enter the 6-digit code sent to your email (<span id="otpTargetEmail" style="color:white;"></span>).
+            </p>
+            <div class="input-group">
+                <span class="material-symbols-rounded icon">pin</span>
+                <input type="number" id="otpInput" placeholder="Enter 6-digit OTP" required>
+            </div>
+            <button class="btn" id="verifyOtpBtn" onclick="verifyOTPAndExecute()">Authorize & Execute</button>
+        </div>
+    </div>
+
+<script>
+    /* =========================================
+       1. SUPABASE CONFIGURATION
+       ========================================= */
+    const SUPABASE_URL = "https://slhbrakvprrxtqzodcyy.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGJyYWt2cHJyeHRxem9kY3l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5Mzk4NzksImV4cCI6MjA5MTUxNTg3OX0.zygNCH4m_Zoz0ybgoyhlQKySHkV_uuFHAEhzqG5WRZ0";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    /* =========================================
+       2. GLOBAL STATE
+       ========================================= */
+    let currentAdmin = null;
+    let allAdmins = [];
+    let selectedAdminId = null;
+    
+    // OTP Security State
+    let pendingAction = null; 
+    let filterActiveOnly = false;
+
+    /* =========================================
+       3. INITIALIZATION & AUTH
+       ========================================= */
+    window.onload = async () => {
+        await validateAuth();
+    };
+
+    async function validateAuth() {
+        const stored = localStorage.getItem("admin_user");
+        if (!stored) return window.location.href = "index.html";
+
+        try {
+            const admin = JSON.parse(stored);
+            const { data, error } = await db.from("admin_users")
+                .select("*").eq("id", admin.id).maybeSingle();
+
+            if (error || !data || data.account_health !== "healthy" || data.login_enabled !== true) {
+                throw new Error("Invalid Session");
+            }
+
+            currentAdmin = data;
+            
+            // Populate Header
+            document.getElementById("currentName").innerText = data.name || data.email;
+            document.getElementById("currentRole").innerText = (data.role || "Admin").replace('_', ' ').toUpperCase();
+            if(data.avatar_url) document.getElementById("currentAvatar").innerHTML = `<img src="${data.avatar_url}">`;
+            
+            document.getElementById("authLoader").style.display = "none";
+            fetchAdmins();
+
+        } catch (err) {
+            localStorage.removeItem("admin_user");
+            window.location.href = "index.html";
+        }
+    }
+
+    /* =========================================
+       4. FETCH & RENDER ADMINS
+       ========================================= */
+    async function fetchAdmins() {
+        document.getElementById("adminList").innerHTML = `
+            <div class="skeleton" style="height: 84px; width: 100%;"></div>
+            <div class="skeleton" style="height: 84px; width: 100%;"></div>
+            <div class="skeleton" style="height: 84px; width: 100%;"></div>
+        `;
+        
+        try {
+            const { data, error } = await db.from("admin_users")
+                .select("id, name, email, role, avatar_url, account_health, created_at, last_login")
+                .order('created_at', { ascending: false });
+                
+            if (error) throw error;
+            allAdmins = data;
+            document.getElementById("totalCount").innerText = allAdmins.length;
+            renderAdmins();
+        } catch (err) {
+            showToast("Failed to load admins", "error");
+        }
+    }
+
+    function renderAdmins() {
+        const list = document.getElementById("adminList");
+        const query = document.getElementById("searchInput").value.toLowerCase();
+        
+        list.innerHTML = "";
+        
+        let filtered = allAdmins.filter(a => 
+            (a.name?.toLowerCase().includes(query) || a.email.toLowerCase().includes(query))
+        );
+
+        if (filterActiveOnly) {
+            filtered = filtered.filter(a => a.account_health === 'healthy');
+        }
+
+        if (filtered.length === 0) {
+            list.innerHTML = `<div style="text-align:center; padding: 40px 20px; color: var(--text-muted);">No administrators found.</div>`;
+            return;
+        }
+
+        filtered.forEach(admin => {
+            const isMe = admin.id === currentAdmin.id;
+            
+            // Health Styling
+            let healthClass = 'blocked';
+            let healthText = 'Suspended';
+            if (admin.account_health === 'healthy') { healthClass = 'active'; healthText = 'Active'; }
+            if (admin.account_health === 'deleted') { healthClass = 'deleted'; healthText = 'Deleted'; }
+            
+            const cardClass = admin.account_health === 'deleted' ? 'admin-card is-deleted' : 'admin-card';
+
+            let avatarHTML = `<span class="material-symbols-rounded">person</span>`;
+            if (admin.avatar_url) avatarHTML = `<img src="${admin.avatar_url}">`;
+
+            list.innerHTML += `
+                <div class="${cardClass}">
+                    <div class="card-avatar">${avatarHTML}</div>
+                    <div class="card-details">
+                        <div class="card-name">
+                            ${admin.name || 'Unnamed'} 
+                            ${isMe ? '<span class="badge role" style="background:rgba(255,255,255,0.1); border:none; color:white;">YOU</span>' : ''}
+                        </div>
+                        <div class="card-email">${admin.email}</div>
+                        <div style="margin-top: 8px; display:flex; gap: 6px;">
+                            <span class="badge role">${(admin.role || 'Admin').replace('_', ' ')}</span>
+                            <span class="badge ${healthClass}">${healthText}</span>
+                        </div>
+                    </div>
+                    <button class="more-btn" onclick="openActionSheet('${admin.id}', '${admin.name || admin.email}', '${admin.account_health}')">
+                        <span class="material-symbols-rounded">more_vert</span>
+                    </button>
+                </div>
+            `;
+        });
+    }
+
+    function toggleFilter() {
+        filterActiveOnly = !filterActiveOnly;
+        showToast(filterActiveOnly ? "Showing Active Admins Only" : "Showing All Admins", "success");
+        renderAdmins();
+    }
+
+    /* =========================================
+       5. MODAL MANAGEMENT & LOG VIEWER
+       ========================================= */
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function openAddModal() {
+        document.getElementById('addName').value = '';
+        document.getElementById('addEmail').value = '';
+        document.getElementById('addMobile').value = '';
+        document.getElementById('addPassword').value = '';
+        document.getElementById('addStrength').style.width = '0';
+        openModal('addModal');
+    }
+
+    function openActionSheet(id, name, health) {
+        selectedAdminId = id;
+        document.getElementById('actionAdminName').innerText = name;
+        
+        const blockBtn = document.getElementById('blockBtn');
+        const passBtn = document.getElementById('passBtn');
+        const delBtn = document.getElementById('delBtn');
+
+        // If DELETED, hide actions, only show logs.
+        if (health === 'deleted') {
+            blockBtn.style.display = 'none';
+            passBtn.style.display = 'none';
+            delBtn.style.display = 'none';
+        } else {
+            blockBtn.style.display = 'flex';
+            passBtn.style.display = 'flex';
+            delBtn.style.display = 'flex';
+
+            if (health === 'healthy') {
+                blockBtn.innerHTML = `<span class="material-symbols-rounded">block</span> Suspend Access`;
+                blockBtn.className = "action-item warning";
+                blockBtn.style.color = "var(--warning)";
+            } else {
+                blockBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> Restore Access`;
+                blockBtn.className = "action-item";
+                blockBtn.style.color = "var(--success)";
+            }
+        }
+        
+        openModal('actionModal');
+    }
+
+    async function fetchAndShowLogs() {
+        closeModal('actionModal');
+        const logContent = document.getElementById('logContent');
+        logContent.innerHTML = `
+            <div class="skeleton" style="height: 80px; width: 100%;"></div>
+            <div class="skeleton" style="height: 80px; width: 100%;"></div>
+        `;
+        openModal('logsModal');
+
+        try {
+            // Fetch logs where this admin is the target OR the performer
+            const { data, error } = await db.from('admin_audit_logs')
+                .select('*')
+                .or(`target_admin_id.eq.${selectedAdminId},performed_by.eq.${selectedAdminId}`)
+                .order('created_at', { ascending: false })
+                .limit(50);
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+                logContent.innerHTML = `<div style="text-align:center; padding: 30px 10px; color: var(--text-muted);">No activity logs found for this account.</div>`;
+                return;
+            }
+
+            let html = '';
+            data.forEach(log => {
+                const date = new Date(log.created_at).toLocaleString('en-US', { 
+                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+                });
+
+                html += `
+                    <div class="log-item">
+                        <div class="log-header">
+                            <span class="log-action">${log.action_type.replace(/_/g, ' ')}</span>
+                            <span class="log-date">${date}</span>
+                        </div>
+                        <div class="log-details">${log.details || 'No additional details'}</div>
+                        <div class="log-footer">
+                            <span class="material-symbols-rounded">account_circle</span>
+                            Authorized by: ${log.performed_by_email}
+                        </div>
+                    </div>
+                `;
+            });
+            logContent.innerHTML = html;
+
+        } catch (err) {
+            logContent.innerHTML = `<div style="color: var(--danger); text-align:center; padding: 20px;">Failed to fetch logs. Ensure admin_audit_logs table exists.</div>`;
+        }
+    }
+
+    /* =========================================
+       6. SECURITY: OTP FLOW SYSTEM
+       ========================================= */
+    async function requestOTP(actionType, dataObj) {
+        setLoading(true);
+        try {
+            // Generate OTP
+            const otp = Math.floor(100000 + Math.random() * 900000).toString();
+            const expiry = new Date(Date.now() + 5 * 60000).toISOString();
+
+            // Store in current admin
+            await db.from("admin_users")
+                .update({ otp: otp, otp_expiry: expiry })
+                .eq("id", currentAdmin.id);
+
+            // Fetch Email Config
+            const { data: config } = await db.from("app_config").select("email_api_url").single();
+            if (!config) throw new Error("Email config missing");
+
+            // Generate Contextual Security Message
+            let contextMsg = "";
+            if (actionType === 'add_admin') {
+                contextMsg = `Action Requested: Add New Administrator\n\nDetails of the admin being added:\n- Name: ${dataObj.name}\n- Email: ${dataObj.email}\n- Role: ${dataObj.role.toUpperCase()}\n\n`;
+            } else if (actionType === 'delete_admin') {
+                const targetAdmin = allAdmins.find(a => a.id === dataObj.id);
+                contextMsg = `Action Requested: Delete Administrator\n\nYou are about to delete this account:\n- Name: ${targetAdmin.name || 'Unknown'}\n- Email: ${targetAdmin.email}\n\n`;
+            } else if (actionType === 'change_password') {
+                const targetAdmin = allAdmins.find(a => a.id === dataObj.id);
+                contextMsg = `Action Requested: Force Password Reset\n\nYou are authorizing a password reset for:\n- Email: ${targetAdmin.email}\n\n`;
+            }
+
+            // Send OTP via Apps Script
+            await fetch(config.email_api_url, {
+                method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ 
+                    type: "detailed_otp",
+                    email: currentAdmin.email, 
+                    otp: otp,
+                    details: contextMsg
+                })
+            });
+
+            pendingAction = { type: actionType, data: dataObj };
+            document.getElementById("otpTargetEmail").innerText = currentAdmin.email;
+            
+            // Close other modals, open OTP
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+            document.getElementById('otpInput').value = '';
+            openModal('otpModal');
+            showToast("Security code sent to your email", "success");
+
+        } catch (err) {
+            showToast("Failed to initiate security check.", "error");
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function verifyOTPAndExecute() {
+        const otpVal = document.getElementById('otpInput').value;
+        if (!otpVal || otpVal.length < 6) return showToast("Enter valid OTP", "error");
+
+        setLoading(true, "verifyOtpBtn");
+        try {
+            // Verify
+            const { data } = await db.from("admin_users")
+                .select("id")
+                .eq("id", currentAdmin.id)
+                .eq("otp", otpVal)
+                .gt("otp_expiry", new Date().toISOString());
+
+            if (!data || data.length === 0) throw new Error("Invalid or Expired OTP");
+
+            // Clear OTP
+            await db.from("admin_users").update({ otp: null, otp_expiry: null }).eq("id", currentAdmin.id);
+
+            // Execute the saved action
+            if (pendingAction.type === 'add_admin') await executeAddAdmin(pendingAction.data);
+            if (pendingAction.type === 'delete_admin') await executeDeleteAdmin(pendingAction.data.id);
+            if (pendingAction.type === 'change_password') await executeChangePassword(pendingAction.data.id, pendingAction.data.password);
+
+            closeModal('otpModal');
+            pendingAction = null;
+
+        } catch (err) {
+            showToast(err.message, "error");
+        } finally {
+            setLoading(false, "verifyOtpBtn");
+        }
+    }
+
+    /* =========================================
+       7. ACTIONS (Add, Soft-Delete, Password, Block)
+       ========================================= */
+
+    // --- ADD ADMIN ---
+    function initiateAddAdmin(e) {
+        e.preventDefault();
+        const data = {
+            name: document.getElementById('addName').value,
+            email: document.getElementById('addEmail').value,
+            mobile_no: document.getElementById('addMobile').value,
+            role: document.getElementById('addRole').value,
+            password: document.getElementById('addPassword').value
+        };
+        requestOTP('add_admin', data);
+    }
+
+    async function executeAddAdmin(data) {
+        try {
+            const { data: exist } = await db.from('admin_users').select('id').eq('email', data.email);
+            if (exist && exist.length > 0) throw new Error("Email already registered");
+
+            const { data: newAdmin, error } = await db.from('admin_users').insert([{
+                name: data.name, email: data.email, mobile_no: data.mobile_no,
+                role: data.role, password: data.password, 
+                is_verified: true, login_enabled: true, account_health: 'healthy'
+            }]).select().single();
+
+            if (error) throw error;
+
+            // Welcome Email
+            const { data: config } = await db.from("app_config").select("email_api_url").single();
+            if (config) {
+                fetch(config.email_api_url, {
+                    method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        type: "welcome_admin", email: data.email, password: data.password,
+                        role: data.role, added_by: currentAdmin.name, date: new Date().toISOString()
+                    })
+                });
+            }
+
+            await logAudit('ADD_ADMIN', newAdmin.id, newAdmin.email, `Added role: ${data.role}`);
+            showToast("Admin created successfully!", "success");
+            fetchAdmins();
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    // --- SOFT DELETE ADMIN ---
+    function initiateDelete() {
+        if (selectedAdminId === currentAdmin.id) return showToast("You cannot delete your own account.", "error");
+        requestOTP('delete_admin', { id: selectedAdminId });
+    }
+
+    async function executeDeleteAdmin(id) {
+        try {
+            const target = allAdmins.find(a => a.id === id);
+            
+            // SOFT DELETE: Update health to 'deleted' instead of hard removing the row
+            await db.from('admin_users').update({ 
+                account_health: 'deleted',
+                login_enabled: false 
+            }).eq('id', id);
+            
+            await logAudit('DELETE_ADMIN', id, target.email, `Account permanently disabled (Soft Delete) by ${currentAdmin.email}`);
+            
+            showToast("Admin marked as deleted.", "success");
+            fetchAdmins();
+        } catch(err) { showToast("Failed to delete", "error"); }
+    }
+
+    // --- CHANGE PASSWORD ---
+    function initiateChangePassword() {
+        closeModal('actionModal');
+        document.getElementById('newPass').value = '';
+        document.getElementById('passStrength').style.width = '0';
+        openModal('passModal');
+    }
+
+    function confirmChangePassword(e) {
+        e.preventDefault();
+        const pass = document.getElementById('newPass').value;
+        if(pass.length < 6) return showToast("Password too weak", "error");
+        requestOTP('change_password', { id: selectedAdminId, password: pass });
+    }
+
+    async function executeChangePassword(id, pass) {
+        try {
+            const target = allAdmins.find(a => a.id === id);
+            await db.from('admin_users').update({ password: pass }).eq('id', id);
+            await logAudit('CHANGE_PASSWORD', id, target.email, "Password forcibly reset");
+            
+            showToast("Password updated successfully.", "success");
+        } catch(err) { showToast("Failed to update password", "error"); }
+    }
+
+    // --- BLOCK / UNBLOCK ---
+    async function toggleBlockStatus() {
+        if (selectedAdminId === currentAdmin.id) return showToast("You cannot suspend yourself.", "error");
+        
+        try {
+            const target = allAdmins.find(a => a.id === selectedAdminId);
+            const newHealth = target.account_health === 'healthy' ? 'suspended' : 'healthy';
+            const logType = newHealth === 'healthy' ? 'UNBLOCK_ADMIN' : 'BLOCK_ADMIN';
+            
+            await db.from('admin_users').update({ 
+                account_health: newHealth,
+                block_reason: newHealth === 'suspended' ? 'Suspended by admin' : null
+            }).eq('id', selectedAdminId);
+            
+            await logAudit(logType, selectedAdminId, target.email, `Status changed to ${newHealth}`);
+            
+            showToast(`Admin access ${newHealth === 'healthy' ? 'restored' : 'suspended'}.`, "success");
+            closeModal('actionModal');
+            fetchAdmins();
+        } catch(err) { showToast("Failed to update status", "error"); }
+    }
+
+    /* =========================================
+       8. UTILITIES (Audit, Toast, UI)
+       ========================================= */
+    async function logAudit(actionType, targetId, targetEmail, details) {
+        try {
+            await db.from('admin_audit_logs').insert([{
+                action_type: actionType,
+                target_admin_id: targetId,
+                target_email: targetEmail,
+                performed_by: currentAdmin.id,
+                performed_by_email: currentAdmin.email,
+                details: details
+            }]);
+        } catch (e) { console.log("Audit log skipped (table may not exist yet)"); }
+    }
+
+    function checkPasswordStrength(val, barId) {
+        const bar = document.getElementById(barId);
+        let strength = 0;
+        if(val.length > 5) strength += 33;
+        if(val.match(/[A-Z]/) || val.match(/[0-9]/)) strength += 33;
+        if(val.match(/[^a-zA-Z\d]/)) strength += 34;
+        
+        bar.style.width = strength + '%';
+        if(strength < 50) bar.style.background = 'var(--danger)';
+        else if(strength < 90) bar.style.background = 'var(--warning)';
+        else bar.style.background = 'var(--success)';
+    }
+
+    function showToast(message, type = 'success') {
+        const c = document.getElementById("toastContainer");
+        const t = document.createElement("div");
+        t.className = `toast ${type}`;
+        t.innerHTML = `<span class="material-symbols-rounded">${type==='error'?'error':'check_circle'}</span><span>${message}</span>`;
+        c.appendChild(t);
+        setTimeout(() => {
+            t.style.opacity = '0'; t.style.transform = 'translateY(-20px)'; t.style.transition = 'all 0.3s';
+            setTimeout(() => t.remove(), 300);
+        }, 3000);
+    }
+
+    function setLoading(isLoading, btnId = null) {
+        if(btnId) {
+            const b = document.getElementById(btnId);
+            b.innerText = isLoading ? "Processing..." : (btnId === 'verifyOtpBtn' ? "Authorize & Execute" : "Submit");
+            b.disabled = isLoading;
+        }
+    }
+</script>
+
+</body>
+</html>
+
+```

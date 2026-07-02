@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Admin Support Chats - TingoRooms</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+
+<style>
+:root {
+  --primary: #4F46E5;
+  --primary-gradient: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+  --primary-light: #EEF2FF;
+  --primary-glow: rgba(79, 70, 229, 0.3);
+  --bg: #0F172A; 
+  --surface: #1E293B;
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --border: rgba(255,255,255,0.08);
+  --radius: 28px;
+  --safe-bottom: 90px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden; 
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #020617; 
+  color: var(--text-main);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-container {
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--bg);
+  height: 100%;
+  position: relative;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+  z-index: 1000;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  min-height: 60px;
+}
+
+.back-btn {
+  cursor: pointer;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+  padding: 4px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+
+.back-btn:active { background: rgba(255,255,255,0.1); }
+
+.header-title {
+  font-weight: 600;
+  font-size: 16px;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.role-badge.owner { background: rgba(245, 158, 11, 0.15); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.3); }
+.role-badge.seeker { background: rgba(79, 70, 229, 0.15); color: #818CF8; border: 1px solid rgba(79, 70, 229, 0.3); }
+
+.search-wrapper {
+  padding: 12px 20px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  z-index: 999;
+}
+
+.search-box {
+  position: relative;
+  width: 100%;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 12px 16px 12px 44px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: rgba(255,255,255,0.05);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: var(--text-main);
+  outline: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-box input::placeholder { color: var(--text-muted); }
+
+.search-box input:focus {
+  border-color: #4F46E5;
+  background: var(--surface);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.2);
+}
+
+.search-box .material-symbols-rounded {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 20px;
+  transition: color 0.3s;
+}
+
+.search-box input:focus + .material-symbols-rounded,
+.search-box:focus-within .material-symbols-rounded {
+  color: var(--primary-light);
+}
+
+.chat-list-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+  padding-bottom: calc(var(--safe-bottom) + 20px);
+  background: var(--bg);
+}
+
+.chat-item {
+  background: var(--surface);
+  padding: 16px 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s;
+  position: relative;
+}
+
+.chat-item:last-child { border-bottom: none; }
+.chat-item:active { background: rgba(255,255,255,0.02); }
+.chat-item.inactive { opacity: 0.6; }
+.highlight-chat { background: rgba(79, 70, 229, 0.05); }
+
+.avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-right: 14px;
+  border: 1px solid var(--border);
+}
+
+.chat-info-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  justify-content: center;
+}
+
+.chat-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.chat-name {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-time {
+  font-size: 12px;
+  white-space: nowrap;
+  margin-left: 8px;
+  font-weight: 500;
+}
+
+.chat-room-title {
+  font-size: 12px;
+  color: var(--primary-light);
+  font-weight: 600;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+}
+
+.chat-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chat-preview {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  margin-right: 8px;
+}
+
+.unread-badge {
+  background: var(--primary);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 12px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.status-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #EF4444;
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+
+.chat-box-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  background-image: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.85)), url('https://i.ibb.co/JVxmx70/chatbg.png');
+  background-size: cover;
+  background-position: center;
+}
+
+.message {
+  padding: 10px 14px 12px 14px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  max-width: 80%;
+  font-size: 15px;
+  line-height: 1.4;
+  word-wrap: break-word;
+  position: relative;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.2); 
+  display: flex;
+  flex-direction: column;
+}
+
+.sent {
+  background: var(--primary-gradient); 
+  color: white;
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.received {
+  background: var(--surface);
+  color: var(--text-main);
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+}
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  background-color: var(--text-muted);
+  border-radius: 50%;
+  animation: typing 1.4s infinite ease-in-out both;
+}
+.typing-dot:nth-child(1) { animation-delay: -0.32s; }
+.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes typing {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
+}
+
+.input-area {
+  background: var(--surface);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  position: relative;
+  width: 100%;
+}
+
+.input-area input {
+  flex: 1;
+  padding: 12px 16px;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.2);
+  color: white;
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.input-area input:focus { 
+  border-color: var(--primary); 
+  background: rgba(0,0,0,0.4);
+}
+
+.send-btn {
+  background: var(--primary-gradient);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px var(--primary-glow);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.send-btn:active { transform: scale(0.9); }
+
+.inactive-banner {
+  background: rgba(239, 68, 68, 0.15);
+  color: #EF4444;
+  text-align: center;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-top: 1px solid rgba(239, 68, 68, 0.3);
+  width: 100%;
+}
+
+.bottom-nav {
+  position: absolute; 
+  bottom: 0;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 10px 24px 10px; 
+  box-shadow: 0 -10px 25px rgba(0,0,0,0.2);
+  border-top: 1px solid var(--border);
+  z-index: 1000;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1;
+  transition: all 0.3s;
+  position: relative;
+  text-decoration: none;
+}
+
+.nav-item.active, .nav-item:hover { color: var(--primary-light); }
+
+.nav-item .icon-wrapper {
+  position: relative;
+  padding: 4px 12px;
+  border-radius: 16px;
+  transition: all 0.3s;
+}
+
+.nav-item.active .icon-wrapper { background: rgba(99, 102, 241, 0.2); }
+.nav-item .material-symbols-rounded { font-size: 26px; }
+.hidden { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<div class="app-container" id="appContainer">
+
+  <div class="header">
+    <div class="back-btn hidden" id="backBtn" onclick="goBack()">
+      <span class="material-symbols-rounded">arrow_back</span>
+    </div>
+    <div class="header-title" id="headerTitle">Support Inbox</div>
+  </div>
+
+  <div class="search-wrapper" id="searchWrapper">
+    <div class="search-box">
+      <span class="material-symbols-rounded">search</span>
+      <input id="searchInput" placeholder="Search users or properties..." oninput="filterChats()">
+    </div>
+  </div>
+
+  <div id="chatListView" class="chat-list-container">
+    <div class="empty-state">Loading chats...</div>
+  </div>
+
+  <div id="activeChatView" class="chat-box-container hidden"></div>
+
+  <div class="input-area hidden" id="inputArea">
+    <input id="msgInput" placeholder="Type a message to user..." onkeypress="handleKeyPress(event)">
+    <button class="send-btn" onclick="sendMessage()">
+      <span class="material-symbols-rounded" style="font-size: 20px; margin-left: 4px;">send</span>
+    </button>
+  </div>
+
+  <div class="inactive-banner hidden" id="inactiveBanner">
+    <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: text-bottom;">info</span>
+    This property is inactive. Admin can still message user.
+  </div>
+
+  <div class="bottom-nav" id="bottomNav">
+    <a href="dashboard.html" class="nav-item">
+      <div class="icon-wrapper"><span class="material-symbols-rounded">dashboard</span></div>
+      <span>Home</span>
+    </a>
+    <a href="users.html" class="nav-item">
+      <div class="icon-wrapper"><span class="material-symbols-rounded">group</span></div>
+      <span>Users</span>
+    </a>
+    <a href="rooms.html" class="nav-item">
+      <div class="icon-wrapper"><span class="material-symbols-rounded">bed</span></div>
+      <span>Rooms</span>
+    </a>
+    <a href="roompost.html" class="nav-item">
+      <div class="icon-wrapper"><span class="material-symbols-rounded">dynamic_feed</span></div>
+      <span>Posts</span>
+    </a>
+    <a href="chat.html" class="nav-item active">
+      <div class="icon-wrapper"><span class="material-symbols-rounded">chat</span></div>
+      <span>Chat</span>
+    </a>
+  </div>
+
+</div>
+
+<script>
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    const container = document.getElementById('appContainer');
+    container.style.height = window.visualViewport.height + 'px';
+    
+    if (!document.getElementById("activeChatView").classList.contains("hidden")) {
+      const chatView = document.getElementById("activeChatView");
+      chatView.scrollTop = chatView.scrollHeight;
+    }
+  });
+}
+
+const SUPABASE_URL = "https://slhbrakvprrxtqzodcyy.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGJyYWt2cHJyeHRxem9kY3l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5Mzk4NzksImV4cCI6MjA5MTUxNTg3OX0.zygNCH4m_Zoz0ybgoyhlQKySHkV_uuFHAEhzqG5WRZ0";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const currentAdmin = JSON.parse(localStorage.getItem("admin_user"));
+if (!currentAdmin) window.location.href = "index.html";
+
+const chatListView = document.getElementById("chatListView");
+const activeChatView = document.getElementById("activeChatView");
+const inputArea = document.getElementById("inputArea");
+const inactiveBanner = document.getElementById("inactiveBanner");
+const searchWrapper = document.getElementById("searchWrapper");
+const bottomNav = document.getElementById("bottomNav");
+const backBtn = document.getElementById("backBtn");
+const headerTitle = document.getElementById("headerTitle");
+const msgInput = document.getElementById("msgInput");
+
+let allChats = [];
+let chatInterval;
+let chatChannel = null;
+let isTyping = false;
+let typingTimeout = null;
+let isOtherUserTyping = false;
+let cachedMessagesHTML = "";
+
+// GLOBALS for tracking the ACTIVE conversation
+let currentChatParams = { 
+    otherId: null, 
+    roomId: null 
+};
+
+/* GET PARAMS */
+const params = new URLSearchParams(window.location.search);
+const paramUserId = params.get("user_id") || params.get("user"); 
+const paramRoomId = params.get("room_id") || params.get("post_id") || params.get("room");
+
+if (paramUserId && paramUserId !== 'null') {
+  openChat(paramUserId, paramRoomId);
+} else {
+  loadChats();
+}
+
+function formatTime(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  const now = new Date();
+  const isToday = d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  if (isToday) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function formatTimeShort(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+async function loadChats() {
+  const cacheKey = `admin_chats_${currentAdmin.id}`;
+
+  const cachedChats = localStorage.getItem(cacheKey);
+  if (cachedChats) {
+    try {
+      allChats = JSON.parse(cachedChats);
+      renderChats(allChats);
+    } catch (e) { console.error(e); }
+  }
+
+  const { data, error } = await db
+    .from("messages")
+    .select("*")
+    .or(`sender_id.eq.${currentAdmin.id},receiver_id.eq.${currentAdmin.id}`)
+    .order("created_at", { ascending: false });
+
+  if (error || !data || data.length === 0) {
+    if (!cachedChats) {
+      chatListView.innerHTML = `
+        <div class="empty-state">
+          <span class="material-symbols-rounded" style="font-size: 48px; color: var(--text-muted); margin-bottom: 10px; display: block;">forum</span>
+          <p>No support messages yet.</p>
+        </div>`;
+    }
+    return;
+  }
+
+  const map = {};
+
+  for (let msg of data) {
+    const otherId = msg.sender_id === currentAdmin.id ? msg.receiver_id : msg.sender_id;
+    const key = otherId + "_" + msg.room_id;
+
+    if (!map[key]) {
+      map[key] = {
+        otherId: otherId,
+        roomId: msg.room_id,
+        last: msg.message,
+        is_read: msg.is_read,
+        last_sender_id: msg.sender_id,
+        created_at: msg.created_at,
+        unread_count: 0
+      };
+    }
+
+    if (!msg.is_read && msg.receiver_id === currentAdmin.id) {
+        map[key].unread_count++;
+    }
+  }
+
+  const keys = Object.keys(map);
+  for(let key of keys) {
+      let chat = map[key];
+      try {
+        // Bulletproof Check: Ignore 'null' strings
+        let user = null;
+        if (chat.otherId && chat.otherId !== 'null') {
+            const { data } = await db.from("users").select("*").eq("id", chat.otherId).maybeSingle();
+            user = data;
+        }
+
+        let room = null;
+        if (chat.roomId && chat.roomId !== 'null') {
+            const { data } = await db.from("room_posts").select("*").eq("id", chat.roomId).maybeSingle();
+            room = data;
+        }
+
+        if (user) {
+          chat.user = user;
+          chat.room = room; // Room can be null for direct chats
+        } else {
+          delete map[key];
+        }
+      } catch (err) {
+        delete map[key];
+      }
+  }
+
+  allChats = Object.values(map);
+  allChats.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  
+  localStorage.setItem(cacheKey, JSON.stringify(allChats));
+  renderChats(allChats);
+}
+
+function renderChats(list) {
+  chatListView.innerHTML = "";
+
+  if (list.length === 0) {
+    chatListView.innerHTML = `<div class="empty-state">No matching chats found.</div>`;
+    return;
+  }
+
+  list.forEach(c => {
+    let fallbackAvatar = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+    let avatarUrl = (c.user && c.user.avatar_url) ? c.user.avatar_url : fallbackAvatar;
+    
+    const isActive = c.room ? (c.room.status === "active") : true;
+    const inactiveClass = isActive ? "" : "inactive";
+    const inactiveBadge = (!isActive && c.room) ? `<span class="status-badge">${(c.room.status||'').toUpperCase()}</span>` : "";
+
+    let roleBadge = "";
+    let roomTitle = "Direct Message";
+    
+    if (c.room) {
+        roomTitle = c.room.title;
+        if (c.user && c.user.id === c.room.user_id) {
+            roleBadge = `<span class="role-badge owner">Owner</span>`;
+        } else {
+            roleBadge = `<span class="role-badge seeker">Seeker</span>`;
+        }
+    }
+
+    const hasUnread = c.unread_count > 0;
+    const unreadStyle = hasUnread ? "font-weight: 600; color: white;" : "color: var(--text-muted);";
+    const timeStyle = hasUnread ? "color: var(--primary-light); font-weight: 600;" : "color: var(--text-muted);";
+    const highlightClass = hasUnread ? "highlight-chat" : "";
+    const badgeHtml = hasUnread ? `<div class="unread-badge">${c.unread_count}</div>` : "";
+    
+    const timeStr = formatTime(c.created_at);
+
+    chatListView.innerHTML += `
+      <div class="chat-item ${inactiveClass} ${highlightClass}" onclick="openChat('${c.user ? c.user.id : null}','${c.roomId || null}')">
+        <img class="avatar" src="${avatarUrl}">
+        <div class="chat-info-wrapper">
+          <div class="chat-header-row">
+            <div class="chat-name">${c.user ? c.user.name : "User"} ${roleBadge}</div>
+            <div class="chat-time" style="${timeStyle}">${timeStr}</div>
+          </div>
+          <div class="chat-room-title">${roomTitle} ${inactiveBadge}</div>
+          <div class="chat-footer-row">
+            <div class="chat-preview" style="${unreadStyle}">${c.last}</div>
+            ${badgeHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function filterChats() {
+  const q = document.getElementById("searchInput").value.toLowerCase();
+  const filtered = allChats.filter(c =>
+    (c.user && c.user.name.toLowerCase().includes(q)) ||
+    (c.room && c.room.title.toLowerCase().includes(q))
+  );
+  renderChats(filtered);
+}
+
+// ----------------------------------------------------
+// BULLETPROOF OPEN CHAT (Fixes 400 Bad Request)
+// ----------------------------------------------------
+async function openChat(userId, roomToLoadId) {
+  
+  // Clean inputs explicitly to avoid string "null"s reaching the DB
+  currentChatParams.otherId = (userId && userId !== 'null') ? userId : null;
+  currentChatParams.roomId = (roomToLoadId && roomToLoadId !== 'null') ? roomToLoadId : null;
+
+  if (!currentChatParams.otherId) {
+      console.warn("Attempted to open chat without a valid user ID.");
+      return;
+  }
+
+  chatListView.classList.add("hidden");
+  searchWrapper.classList.add("hidden"); 
+  bottomNav.classList.add("hidden"); 
+  
+  activeChatView.classList.remove("hidden");
+  backBtn.classList.remove("hidden");
+  if(inputArea) inputArea.classList.remove("hidden"); 
+
+  try {
+    // 1. Safely fetch User
+    const { data: user } = await db.from("users").select("*").eq("id", currentChatParams.otherId).maybeSingle();
+
+    // 2. Safely fetch Room ONLY if roomId exists
+    let room = null;
+    if (currentChatParams.roomId) {
+      const { data } = await db.from("room_posts").select("*").eq("id", currentChatParams.roomId).maybeSingle();
+      room = data;
+    }
+
+    // 3. Update the Header UI
+    let roleBadge = "";
+    let subText = "Direct Message";
+
+    if (user && room) {
+        roleBadge = (user.id === room.user_id) 
+            ? `<span class="role-badge owner">Owner</span>` 
+            : `<span class="role-badge seeker">Seeker</span>`;
+        subText = `Regarding: ${room.title}`;
+    }
+
+    const displayName = user ? user.name : "Unknown User";
+
+    headerTitle.innerHTML = `<span style="color:var(--text-main); font-size:15px;">${displayName} ${roleBadge} <br> <span style="font-size:12px; color:var(--primary-light); font-weight:500;">${subText}</span></span>`;
+
+    if (room && room.status !== "active") {
+        inactiveBanner.classList.remove("hidden");
+    } else {
+        inactiveBanner.classList.add("hidden");
+    }
+
+    // 4. Reset & Bind Realtime Channel
+    if (chatChannel) db.removeChannel(chatChannel);
+    
+    const channelRoomId = currentChatParams.roomId || 'general';
+    const channelStr = `typing_room_${channelRoomId}_${[currentAdmin.id, currentChatParams.otherId].sort().join('_')}`;
+    
+    chatChannel = db.channel(channelStr);
+
+    chatChannel
+      .on('broadcast', { event: 'typing' }, (payload) => {
+        if (payload.payload.user_id === currentChatParams.otherId) {
+          isOtherUserTyping = payload.payload.is_typing;
+          renderActiveChatUI(); 
+        }
+      })
+      .subscribe();
+
+    // 5. Load Messages
+    loadMessages(currentChatParams.otherId, currentChatParams.roomId);
+    chatInterval = setInterval(() => loadMessages(currentChatParams.otherId, currentChatParams.roomId, false), 3000);
+
+  } catch (err) {
+      console.error("Error opening chat:", err);
+  }
+}
+
+msgInput.addEventListener('input', () => {
+  if (!chatChannel || !currentChatParams.otherId) return;
+
+  if (!isTyping) {
+    isTyping = true;
+    chatChannel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { user_id: currentAdmin.id, is_typing: true }
+    });
+  }
+
+  clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => {
+    isTyping = false;
+    chatChannel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { user_id: currentAdmin.id, is_typing: false }
+    });
+  }, 1500); 
+});
+
+async function loadMessages(userId, roomToLoadId, forceScroll = true) {
+  const cacheKey = `admin_msgs_${roomToLoadId || 'general'}_${userId}_${currentAdmin.id}`;
+
+  if (forceScroll) { 
+    const cachedHTML = localStorage.getItem(cacheKey);
+    if (cachedHTML) {
+      cachedMessagesHTML = cachedHTML;
+      renderActiveChatUI(true);
+    }
+  }
+
+  let query = db.from("messages").select("*");
+
+  if (roomToLoadId) {
+    query = query.eq("room_id", roomToLoadId);
+  } else {
+    query = query.is("room_id", null);
+  }
+
+  query = query.or(`and(sender_id.eq.${currentAdmin.id},receiver_id.eq.${userId}),and(sender_id.eq.${userId},receiver_id.eq.${currentAdmin.id})`)
+               .order("created_at", { ascending: true });
+
+  const { data } = await query;
+  if (!data) return;
+
+  const unreadMessages = data.filter(m => m.receiver_id === currentAdmin.id && m.is_read === false);
+  if (unreadMessages.length > 0) {
+      let updateQuery = db.from("messages")
+          .update({ is_read: true })
+          .eq("receiver_id", currentAdmin.id)
+          .eq("sender_id", userId);
+          
+      if (roomToLoadId) updateQuery = updateQuery.eq("room_id", roomToLoadId);
+      else updateQuery = updateQuery.is("room_id", null);
+      
+      await updateQuery;
+  }
+
+  let htmlString = "";
+  data.forEach(msg => {
+    const isSent = msg.sender_id === currentAdmin.id;
+    const timeStr = formatTimeShort(msg.created_at);
+    const timeColor = isSent ? "rgba(255, 255, 255, 0.75)" : "var(--text-muted)";
+    
+    const msgPrefix = (isSent && msg.is_admin_message) ? `<strong style="color: #FCD34D; font-size: 12px; display:block; margin-bottom: 2px;">[OFFICIAL NOTICE]</strong>` : '';
+
+    htmlString += `
+      <div class="message ${isSent ? 'sent' : 'received'}">
+        ${msgPrefix}
+        <span>${msg.message.replace(/\n/g, '<br>')}</span>
+        <span style="font-size: 10px; color: ${timeColor}; align-self: flex-end; margin-top: 4px; margin-bottom: -4px;">${timeStr}</span>
+      </div>
+    `;
+  });
+
+  cachedMessagesHTML = htmlString;
+  localStorage.setItem(cacheKey, htmlString);
+  renderActiveChatUI(forceScroll);
+}
+
+function renderActiveChatUI(forceScroll = false) {
+  let finalHTML = cachedMessagesHTML;
+
+  if (isOtherUserTyping) {
+    finalHTML += `
+      <div class="message received" style="width: fit-content; padding: 14px 18px;">
+        <div class="typing-indicator">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (activeChatView.innerHTML !== finalHTML) {
+    const wasAtBottom = isScrolledToBottom();
+    activeChatView.innerHTML = finalHTML;
+    if (forceScroll || wasAtBottom) activeChatView.scrollTop = activeChatView.scrollHeight;
+  }
+}
+
+function isScrolledToBottom() {
+  return activeChatView.scrollHeight - activeChatView.scrollTop <= activeChatView.clientHeight + 50;
+}
+
+async function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text) return;
+
+  if (!currentChatParams.otherId) {
+      alert("Error: Conversation context missing. Please refresh.");
+      return;
+  }
+
+  isTyping = false;
+  clearTimeout(typingTimeout);
+  if (chatChannel) {
+    chatChannel.send({
+      type: 'broadcast', event: 'typing', payload: { user_id: currentAdmin.id, is_typing: false }
+    });
+  }
+
+  let checkQuery = db.from("messages").select("id");
+  if (currentChatParams.roomId) {
+    checkQuery = checkQuery.eq("room_id", currentChatParams.roomId);
+  } else {
+    checkQuery = checkQuery.is("room_id", null);
+  }
+  
+  checkQuery = checkQuery.or(`and(sender_id.eq.${currentAdmin.id},receiver_id.eq.${currentChatParams.otherId}),and(sender_id.eq.${currentChatParams.otherId},receiver_id.eq.${currentAdmin.id})`).limit(1);
+
+  const { data: existing } = await checkQuery;
+  const isFirst = !existing || existing.length === 0;
+
+  msgInput.value = "";
+
+  await db.from("messages").insert({
+    sender_id: currentAdmin.id,
+    receiver_id: currentChatParams.otherId,
+    room_id: currentChatParams.roomId,
+    message: text,
+    is_read: false,
+    is_first_message: isFirst,
+    is_admin_message: true,
+    sender_role: "admin"
+  });
+
+  await db.from("notifications").insert({
+    user_id: currentChatParams.otherId,
+    title: 'Support Message',
+    type: 'support_message',
+    message: `TingoRooms Support sent you a new message regarding your room.`
+  });
+
+  loadMessages(currentChatParams.otherId, currentChatParams.roomId, true);
+  msgInput.focus();
+}
+
+function handleKeyPress(e) {
+  if (e.key === "Enter") sendMessage();
+}
+
+function goBack() {
+  clearInterval(chatInterval);
+  if (chatChannel) db.removeChannel(chatChannel); 
+  
+  const cameFromPost = window.location.search.includes('user_id') || 
+                       window.location.search.includes('user') || 
+                       window.location.search.includes('post_id');
+
+  if (cameFromPost) {
+    let backUrl = "roompost.html";
+    if (currentChatParams.roomId && currentChatParams.roomId !== 'null') {
+      backUrl += `?post_id=${currentChatParams.roomId}`; 
+    }
+    window.location.href = backUrl;
+  } else {
+    window.location.replace(window.location.pathname); 
+  }
+}
+
+</script>
+</body>
+</html>

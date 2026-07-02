@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TingoRooms Admin - Post Moderation</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --bg-dark: #0f172a; 
+            --bg-darker: #020617; 
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --glass-bg: rgba(255, 255, 255, 0.04);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --radius: 24px;
+            --nav-height: 70px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-darker) 0%, var(--bg-dark) 100%);
+            color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+        }
+
+        .ambient-glow {
+            position: fixed; width: 60vw; height: 60vw; background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, rgba(0,0,0,0) 70%);
+            top: -20vw; right: -20vw; border-radius: 50%; z-index: 0; pointer-events: none;
+        }
+
+        .app-container {
+            width: 100%; max-width: 480px; min-height: 100vh; position: relative; z-index: 1;
+            padding-bottom: calc(var(--nav-height) + 20px);
+        }
+
+        .header {
+            padding: 24px; position: sticky; top: 0; z-index: 100;
+            background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center;
+        }
+        .header-title { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .refresh-btn { background: var(--glass-bg); border: 1px solid var(--glass-border); color: white; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
+        .refresh-btn:active { transform: scale(0.9); }
+
+        .stats-scroll {
+            display: flex; gap: 12px; padding: 16px 24px; overflow-x: auto; scroll-snap-type: x mandatory;
+        }
+        .stats-scroll::-webkit-scrollbar { display: none; }
+        .stat-block {
+            min-width: 130px; background: var(--glass-bg); border: 1px solid var(--glass-border);
+            border-radius: 16px; padding: 16px; scroll-snap-align: start; cursor: pointer; transition: 0.2s;
+        }
+        .stat-block.active { border-color: var(--primary); background: rgba(99, 102, 241, 0.1); }
+        .stat-icon { font-size: 24px; color: var(--primary-light); margin-bottom: 8px; }
+        .stat-val { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+        .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .tools { padding: 0 24px 16px 24px; display: flex; gap: 12px; }
+        .search-input {
+            flex: 1; background: var(--glass-bg); border: 1px solid var(--glass-border); color: white;
+            padding: 12px 16px 12px 40px; border-radius: 12px; font-size: 14px; outline: none;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>');
+            background-repeat: no-repeat; background-position: 12px center;
+        }
+        .sort-select {
+            background: var(--glass-bg); border: 1px solid var(--glass-border); color: white;
+            padding: 12px; border-radius: 12px; outline: none; appearance: none; text-align: center; font-size: 14px;
+        }
+        .sort-select option { background: var(--bg-dark); }
+
+        .post-list { padding: 0 24px; display: flex; flex-direction: column; gap: 16px; }
+        .post-card {
+            background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius);
+            overflow: hidden; backdrop-filter: blur(10px);
+        }
+        .post-img-slider {
+            display: flex; overflow-x: auto; scroll-snap-type: x mandatory; height: 180px; background: #000;
+        }
+        .post-img-slider::-webkit-scrollbar { display: none; }
+        .post-img-slider img {
+            width: 100%; height: 100%; object-fit: cover; flex-shrink: 0; scroll-snap-align: center;
+        }
+        .post-content { padding: 16px; }
+        .post-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .post-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+        .post-price { font-size: 18px; font-weight: 700; color: var(--primary-light); }
+        .post-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+        
+        .owner-info {
+            display: flex; align-items: center; gap: 12px; padding: 12px; background: rgba(255,255,255,0.03);
+            border-radius: 12px; margin-bottom: 12px;
+        }
+        .owner-avatar { width: 36px; height: 36px; border-radius: 50%; background: #333; object-fit: cover; }
+        .owner-details { flex: 1; }
+        .owner-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+        .verified-tick { color: #3b82f6; font-size: 14px; }
+        .owner-contact { font-size: 11px; color: var(--text-muted); }
+
+        .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .badge { font-size: 10px; padding: 4px 8px; border-radius: 6px; font-weight: 600; text-transform: uppercase; border: 1px solid transparent; }
+        .badge.active { background: rgba(16, 185, 129, 0.15); color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
+        .badge.inactive { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+        .badge.review { background: rgba(245, 158, 11, 0.15); color: var(--warning); border-color: rgba(245, 158, 11, 0.3); }
+
+        .post-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn {
+            padding: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border);
+            color: white; border-radius: 12px; font-size: 13px; font-weight: 500; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 6px; transition: 0.2s;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn.primary { background: var(--primary); border-color: var(--primary-light); }
+        .btn.danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-darker); z-index: 2000; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto; display: flex; flex-direction: column;
+        }
+        .modal.active { transform: translateY(0); }
+        .modal-header {
+            padding: 20px 24px; position: sticky; top: 0; background: rgba(2, 6, 23, 0.9);
+            backdrop-filter: blur(10px); display: flex; justify-content: space-between; align-items: center; z-index: 10;
+        }
+        .modal-body { padding: 24px; }
+        
+        .timeline { margin-top: 24px; border-left: 2px solid var(--glass-border); padding-left: 16px; display: flex; flex-direction: column; gap: 16px; }
+        .timeline-item { position: relative; }
+        .timeline-item::before {
+            content: ''; position: absolute; left: -21px; top: 4px; width: 10px; height: 10px;
+            background: var(--primary); border-radius: 50%; box-shadow: 0 0 0 4px var(--bg-darker);
+        }
+        .time-date { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+        .time-content { background: var(--glass-bg); padding: 12px; border-radius: 12px; font-size: 13px; border: 1px solid var(--glass-border); }
+
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+        .form-select, .form-textarea {
+            width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border);
+            color: white; padding: 14px; border-radius: 12px; font-size: 14px; outline: none;
+        }
+        .form-textarea { resize: vertical; min-height: 100px; }
+        .form-select option { background: var(--bg-dark); }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%; max-width: 480px;
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(20px);
+            display: flex; justify-content: space-around; padding: 12px 0 20px 0;
+            border-top: 1px solid var(--glass-border); z-index: 1000;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            color: var(--text-muted); font-size: 11px; font-weight: 500; text-decoration: none;
+        }
+        .nav-item.active, .nav-item:hover { color: var(--primary-light); }
+
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+            background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 12px; height: 100px;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        #authLoader { position: fixed; inset: 0; background: var(--bg-darker); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .spinner { width: 40px; height: 40px; border: 3px solid rgba(99,102,241,0.2); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast-container { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
+        .toast { background: rgba(15,23,42,0.95); border: 1px solid var(--glass-border); padding: 14px 20px; border-radius: 12px; display: flex; align-items: center; gap: 12px; color: white; animation: slideIn 0.3s forwards; }
+        @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="authLoader">
+        <div class="spinner"></div>
+        <div style="margin-top: 16px; color: var(--text-muted); font-size: 14px;">Securing Connection...</div>
+    </div>
+
+    <div class="ambient-glow"></div>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="app-container">
+        
+        <div class="header">
+            <div class="header-title">
+                <span class="material-symbols-rounded" style="color:var(--primary-light);">admin_panel_settings</span>
+                Post Moderation
+            </div>
+            <button class="refresh-btn" onclick="fetchPosts()" title="Refresh Data">
+                <span class="material-symbols-rounded">refresh</span>
+            </button>
+        </div>
+
+        <div class="stats-scroll" id="statsScroll">
+            <div class="stat-block active" onclick="applyFilter('all', this)">
+                <div class="stat-icon material-symbols-rounded">dynamic_feed</div>
+                <div class="stat-val" id="st-all">0</div>
+                <div class="stat-label">All Posts</div>
+            </div>
+            <div class="stat-block" onclick="applyFilter('active', this)">
+                <div class="stat-icon material-symbols-rounded" style="color:var(--success);">check_circle</div>
+                <div class="stat-val" id="st-active">0</div>
+                <div class="stat-label">Active</div>
+            </div>
+            <div class="stat-block" onclick="applyFilter('review', this)">
+                <div class="stat-icon material-symbols-rounded" style="color:var(--warning);">pending_actions</div>
+                <div class="stat-val" id="st-review">0</div>
+                <div class="stat-label">Pending Review</div>
+            </div>
+            <div class="stat-block" onclick="applyFilter('inactive', this)">
+                <div class="stat-icon material-symbols-rounded" style="color:var(--danger);">block</div>
+                <div class="stat-val" id="st-inactive">0</div>
+                <div class="stat-label">Inactive/Violations</div>
+            </div>
+            <div class="stat-block" onclick="applyFilter('new', this)">
+                <div class="stat-icon material-symbols-rounded" style="color:#60a5fa;">new_releases</div>
+                <div class="stat-val" id="st-new">0</div>
+                <div class="stat-label">New (24h)</div>
+            </div>
+        </div>
+
+        <div class="tools">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search title, user, email..." onkeyup="renderPosts()">
+            <select class="sort-select" id="sortSelect" onchange="renderPosts()">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+            </select>
+        </div>
+
+        <div class="post-list" id="postList">
+            <div class="skeleton" style="height:350px;"></div>
+            <div class="skeleton" style="height:350px;"></div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <a href="dashboard.html" class="nav-item"><span class="material-symbols-rounded">dashboard</span><span>Home</span></a>
+        <a href="users.html" class="nav-item"><span class="material-symbols-rounded">group</span><span>Users</span></a>
+        <a href="rooms.html" class="nav-item"><span class="material-symbols-rounded">bed</span><span>Rooms</span></a>
+        <a href="roompost.html" class="nav-item active"><span class="material-symbols-rounded">dynamic_feed</span><span>Posts</span></a>
+        <a href="adminuser.html" class="nav-item"><span class="material-symbols-rounded">person</span><span>Profile</span></a>
+    </div>
+
+    <div class="modal" id="statusModal" style="z-index: 2010; background: rgba(2,6,23,0.95); backdrop-filter:blur(10px);">
+        <div class="modal-header">
+            <h3 style="font-size:18px;">Change Status</h3>
+            <span class="material-symbols-rounded" onclick="closeModal('statusModal')" style="cursor:pointer; color:var(--text-muted);">close</span>
+        </div>
+        <div class="modal-body" style="max-width: 480px; margin: 0 auto; width: 100%;">
+            <div class="form-group">
+                <label class="form-label">New Status</label>
+                <select id="newStatusSelect" class="form-select">
+                    <option value="active">Active</option>
+                    <option value="review_pending">Pending Review</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="inactive - spam">Inactive - Spam</option>
+                    <option value="inactive - fake">Inactive - Fake/Scam</option>
+                    <option value="inactive - duplicate">Inactive - Duplicate</option>
+                    <option value="inactive - policy violation">Inactive - Policy Violation</option>
+                    <option value="sold">Sold/Rented</option>
+                    <option value="expired">Expired</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Reason / Message to User (Optional)</label>
+                <textarea id="statusReason" class="form-textarea" placeholder="Explain the decision to the user..."></textarea>
+            </div>
+            <button class="btn primary" onclick="executeStatusChange()" style="width:100%;" id="statusBtn">Apply & Notify User</button>
+        </div>
+    </div>
+
+    <div class="modal" id="detailsModal">
+        <div class="modal-header">
+            <h3 style="font-size:18px;" id="dt-title">Post Details</h3>
+            <span class="material-symbols-rounded" onclick="closeModal('detailsModal')" style="cursor:pointer; color:var(--text-muted);">close</span>
+        </div>
+        <div class="modal-body" style="padding-bottom:100px; max-width:480px; margin:0 auto; width:100%;">
+            <div class="post-img-slider" id="dt-images" style="border-radius:12px; margin-bottom:20px;"></div>
+            
+            <div style="display:flex; justify-content:space-between; margin-bottom:16px;">
+                <h2 id="dt-price" style="color:var(--primary-light);"></h2>
+                <span id="dt-status-badge" class="badge"></span>
+            </div>
+
+            <div class="owner-info">
+                <img id="dt-owner-avatar" class="owner-avatar" src="">
+                <div class="owner-details">
+                    <div class="owner-name" id="dt-owner-name"></div>
+                    <div class="owner-contact" id="dt-owner-contact"></div>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-top:24px;">
+                <label class="form-label">Description</label>
+                <div style="background:rgba(0,0,0,0.2); padding:16px; border-radius:12px; font-size:13px; line-height:1.5; border:1px solid var(--glass-border);" id="dt-desc"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:24px;">
+                <button class="btn primary" onclick="openStatusModal()"><span class="material-symbols-rounded">edit_note</span> Change Status</button>
+                <button class="btn" id="dt-msg-btn"><span class="material-symbols-rounded">chat</span> Support Chat</button>
+                <button class="btn danger" onclick="deletePost()" style="grid-column: span 2;"><span class="material-symbols-rounded">delete_forever</span> Delete Post</button>
+            </div>
+
+            <h3 style="margin-top:32px; font-size:16px; display:flex; align-items:center; gap:8px;">
+                <span class="material-symbols-rounded">history</span> Moderation Timeline
+            </h3>
+            <div class="timeline" id="dt-timeline"></div>
+        </div>
+    </div>
+
+<script>
+    const SUPABASE_URL = "https://slhbrakvprrxtqzodcyy.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGJyYWt2cHJyeHRxem9kY3l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5Mzk4NzksImV4cCI6MjA5MTUxNTg3OX0.zygNCH4m_Zoz0ybgoyhlQKySHkV_uuFHAEhzqG5WRZ0";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentAdmin = null;
+    let allPosts = [];
+    let currentFilter = 'all';
+    let selectedPostId = null;
+
+    window.onload = async () => {
+        await validateAuth();
+    };
+
+    async function validateAuth() {
+        const stored = localStorage.getItem("admin_user");
+        if (!stored) return window.location.href = "index.html";
+        try {
+            const admin = JSON.parse(stored);
+            const { data, error } = await db.from("admin_users")
+                .select("id, name, email, account_health, login_enabled")
+                .eq("id", admin.id).maybeSingle();
+
+            if (error || !data || data.account_health !== "healthy" || !data.login_enabled) {
+                throw new Error("Invalid Auth");
+            }
+            currentAdmin = data;
+            document.getElementById("authLoader").style.display = "none";
+            await fetchPosts();
+        } catch (e) {
+            localStorage.removeItem("admin_user");
+            window.location.href = "index.html";
+        }
+    }
+
+    async function fetchPosts() {
+        document.getElementById("postList").innerHTML = `<div class="skeleton" style="height:300px;"></div><div class="skeleton" style="height:300px;"></div>`;
+        try {
+            // FIXED: Using explicit relationships to prevent PGRST201 Multiple Relationships Error
+            const { data, error } = await db.from('room_posts')
+                .select(`*, users!room_posts_user_id_fkey(id, name, email, avatar_url, mobile_no, is_verified)`)
+                .order('created_at', { ascending: false })
+                .limit(1000); 
+
+            if (error) throw error;
+            
+            // Map the 'users' object back to 'user' so the rest of the HTML template still works perfectly
+            allPosts = (data || []).map(post => ({
+                ...post,
+                user: post.users || post.user
+            }));
+            
+            updateStats();
+            renderPosts();
+
+            // Auto-open specific post details if linked from users page
+            checkUrlForPostDetails();
+
+        } catch (err) {
+            console.error(err);
+            
+            if(err.details && Array.isArray(err.details)) {
+                console.error("Supabase Details:", err.details);
+            }
+            showToast("Failed to fetch posts. See console.", "error");
+        }
+    }
+
+    function updateStats() {
+        const now = new Date();
+        const yesterday = new Date(now.getTime() - (24 * 60 * 60 * 1000));
+
+        let sActive = 0, sReview = 0, sInactive = 0, sNew = 0;
+
+        allPosts.forEach(p => {
+            if (p.status === 'active') sActive++;
+            else if (p.status === 'review_pending') sReview++;
+            else if (p.status?.includes('inactive')) sInactive++;
+            
+            if (new Date(p.created_at) > yesterday) sNew++;
+        });
+
+        document.getElementById('st-all').innerText = allPosts.length;
+        document.getElementById('st-active').innerText = sActive;
+        document.getElementById('st-review').innerText = sReview;
+        document.getElementById('st-inactive').innerText = sInactive;
+        document.getElementById('st-new').innerText = sNew;
+    }
+
+    function applyFilter(filterType, element) {
+        currentFilter = filterType;
+        document.querySelectorAll('.stat-block').forEach(el => el.classList.remove('active'));
+        element.classList.add('active');
+        renderPosts();
+    }
+
+    function getSafeImagesArray(post) {
+        if (post.images) {
+            if (Array.isArray(post.images)) return post.images;
+            if (typeof post.images === 'string') {
+                if (post.images.trim().startsWith('[')) {
+                    try { return JSON.parse(post.images); } catch(e) { }
+                }
+                return [post.images];
+            }
+        }
+        if (post.cover_image) return [post.cover_image];
+        return [];
+    }
+
+    function renderPosts() {
+        const list = document.getElementById("postList");
+        const query = document.getElementById("searchInput").value.toLowerCase();
+        const sort = document.getElementById("sortSelect").value;
+        const yesterday = new Date(new Date().getTime() - (24 * 60 * 60 * 1000));
+
+        let filtered = allPosts.filter(p => {
+            let matchFilter = true;
+            if (currentFilter === 'active') matchFilter = p.status === 'active';
+            else if (currentFilter === 'review') matchFilter = p.status === 'review_pending';
+            else if (currentFilter === 'inactive') matchFilter = p.status?.includes('inactive');
+            else if (currentFilter === 'new') matchFilter = new Date(p.created_at) > yesterday;
+
+            const u = p.user || {};
+            const searchStr = `${p.title || ''} ${u.name || ''} ${u.email || ''}`.toLowerCase();
+            const matchSearch = searchStr.includes(query);
+
+            return matchFilter && matchSearch;
+        });
+
+        filtered.sort((a, b) => {
+            const dA = new Date(a.created_at);
+            const dB = new Date(b.created_at);
+            return sort === 'newest' ? dB - dA : dA - dB;
+        });
+
+        if (filtered.length === 0) {
+            list.innerHTML = `<div style="text-align:center; padding: 40px; color:var(--text-muted);">No posts found matching criteria.</div>`;
+            return;
+        }
+
+        let html = '';
+        filtered.forEach(p => {
+            const u = p.user || {};
+            let statusClass = 'review';
+            if(p.status === 'active') statusClass = 'active';
+            else if(p.status?.includes('inactive')) statusClass = 'inactive';
+
+            const images = getSafeImagesArray(p);
+            let imgHtml = images.map(url => url ? `<img src="${url}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x200?text=No+Image'">` : '').join('');
+            if(!imgHtml) imgHtml = `<img src="https://via.placeholder.com/400x200?text=No+Image">`;
+
+            html += `
+                <div class="post-card">
+                    <div class="post-img-slider">${imgHtml}</div>
+                    <div class="post-content">
+                        <div class="badges">
+                            <span class="badge ${statusClass}">${(p.status||'Unknown').toUpperCase()}</span>
+                        </div>
+                        <div class="post-header">
+                            <div class="post-title">${p.title || 'Untitled Room'}</div>
+                            <div class="post-price">₹${p.price || '0'}</div>
+                        </div>
+                        <div class="post-meta">
+                            <span class="material-symbols-rounded" style="font-size:14px;">location_on</span>
+                            ${p.location || p.city || 'Unknown Location'}
+                        </div>
+                        
+                        <div class="owner-info">
+                            <img class="owner-avatar" src="${u.avatar_url || 'https://via.placeholder.com/50'}" loading="lazy">
+                            <div class="owner-details">
+                                <div class="owner-name">${u.name || 'Anonymous User'} ${u.is_verified ? '<span class="material-symbols-rounded verified-tick">verified</span>' : ''}</div>
+                                <div class="owner-contact">${u.email || ''}</div>
+                            </div>
+                        </div>
+
+                        <div class="post-actions">
+                            <button class="btn primary" onclick="selectedPostId='${p.id}'; openModal('statusModal');">Status</button>
+                            <button class="btn" onclick="window.location.href='chat.html?user_id=${p.user_id}&room_id=${p.id}'">
+                                <span class="material-symbols-rounded" style="font-size:18px;">chat</span> Message
+                            </button>
+                            <button class="btn" onclick="openDetails('${p.id}')" style="grid-column: span 2;">View Full Details</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        list.innerHTML = html;
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    async function openDetails(postId) {
+        selectedPostId = postId;
+        const p = allPosts.find(x => x.id === postId);
+        const u = p.user || {};
+
+        document.getElementById('dt-title').innerText = p.title || 'Details';
+        document.getElementById('dt-price').innerText = `₹${p.price || 0}`;
+        document.getElementById('dt-status-badge').innerText = (p.status||'').toUpperCase();
+        
+        let statusClass = 'review';
+        if(p.status === 'active') statusClass = 'active';
+        else if(p.status?.includes('inactive')) statusClass = 'inactive';
+        document.getElementById('dt-status-badge').className = `badge ${statusClass}`;
+
+        const images = getSafeImagesArray(p);
+        document.getElementById('dt-images').innerHTML = images.map(url => url ? `<img src="${url}">` : '<img src="https://via.placeholder.com/400x200?text=No+Image">').join('');
+        
+        document.getElementById('dt-owner-avatar').src = u.avatar_url || 'https://via.placeholder.com/50';
+        document.getElementById('dt-owner-name').innerHTML = `${u.name||'User'} ${u.is_verified?'<span class="material-symbols-rounded verified-tick">verified</span>':''}`;
+        document.getElementById('dt-owner-contact').innerHTML = `${u.email||''} <br> ${u.mobile_no||''}`;
+        document.getElementById('dt-desc').innerText = p.description || 'No description provided.';
+
+        document.getElementById('dt-msg-btn').onclick = () => {
+            window.location.href = `chat.html?user_id=${p.user_id}&room_id=${p.id}`;
+        };
+
+        openModal('detailsModal');
+        await loadActivityTimeline(postId);
+    }
+
+    async function loadActivityTimeline(postId) {
+        const tl = document.getElementById('dt-timeline');
+        tl.innerHTML = `<div class="skeleton" style="height:50px;"></div>`;
+        try {
+            const { data, error } = await db.from('room_post_activity_logs')
+                .select('*').eq('room_post_id', postId).order('created_at', { ascending: false });
+            
+            if (error) throw error;
+
+            if(!data || data.length === 0) {
+                tl.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">No activity logs yet.</div>`;
+                return;
+            }
+
+            let html = '';
+            data.forEach(log => {
+                const d = new Date(log.created_at).toLocaleString('en-US', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+                html += `
+                    <div class="timeline-item">
+                        <div class="time-date">${d}</div>
+                        <div class="time-content">
+                            <strong style="color:var(--primary-light); font-size:11px;">${log.action_type}</strong><br>
+                            ${log.message || 'Action performed.'}
+                            ${log.new_status ? `<br><span style="font-size:11px; color:#94a3b8;">Status: ${log.old_status} &rarr; ${log.new_status}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            tl.innerHTML = html;
+        } catch(e) {
+            tl.innerHTML = `<div style="font-size:12px; color:var(--danger);">Error loading logs.</div>`;
+        }
+    }
+
+    function openStatusModal() { closeModal('detailsModal'); openModal('statusModal'); }
+
+    async function insertLog(postId, userId, actionType, oldStatus, newStatus, msg) {
+        try {
+            await db.from('room_post_activity_logs').insert({
+                room_post_id: postId, user_id: userId, admin_id: currentAdmin.id,
+                action_type: actionType, old_status: oldStatus, new_status: newStatus, message: msg
+            });
+        } catch(e) { console.error("Log error", e); }
+    }
+
+    async function executeStatusChange() {
+        const btn = document.getElementById('statusBtn');
+        const newStatus = document.getElementById('newStatusSelect').value;
+        const reason = document.getElementById('statusReason').value;
+        const post = allPosts.find(p => p.id === selectedPostId);
+
+        btn.innerText = "Applying..."; btn.disabled = true;
+        try {
+            await db.from('room_posts').update({ status: newStatus }).eq('id', selectedPostId);
+            await insertLog(selectedPostId, post.user_id, 'STATUS_UPDATE', post.status, newStatus, reason || 'Status updated by Admin');
+
+            if(post.user_id) {
+                await db.from('notifications').insert({
+                    user_id: post.user_id,
+                    title: 'Status Update',
+                    type: 'admin_notice',
+                    message: `Your post "${post.title}" status was changed to ${newStatus.toUpperCase()}.\n${reason ? `Reason: ${reason}` : ''}`
+                });
+            }
+
+            showToast("Status updated successfully", "success");
+            closeModal('statusModal');
+            document.getElementById('statusReason').value = '';
+            await fetchPosts(); 
+        } catch (err) {
+            showToast("Failed to update status", "error");
+        } finally {
+            btn.innerText = "Apply & Notify User"; btn.disabled = false;
+        }
+    }
+
+    async function deletePost() {
+        if(!confirm("Are you sure you want to permanently delete this post? This cannot be undone.")) return;
+        
+        try {
+            const post = allPosts.find(p => p.id === selectedPostId);
+            await insertLog(selectedPostId, post.user_id, 'DELETE_POST', post.status, 'deleted', 'Post deleted by Admin');
+            await db.from('room_posts').delete().eq('id', selectedPostId);
+            
+            showToast("Post deleted successfully", "success");
+            closeModal('detailsModal');
+            await fetchPosts();
+        } catch(e) {
+            showToast("Failed to delete post", "error");
+        }
+    }
+
+    function showToast(message, type = 'success') {
+        const c = document.getElementById("toastContainer");
+        const t = document.createElement("div");
+        t.className = `toast ${type}`;
+        t.innerHTML = `<span class="material-symbols-rounded">${type==='error'?'error':'check_circle'}</span><span>${message}</span>`;
+        c.appendChild(t);
+        setTimeout(() => {
+            t.style.opacity = '0'; t.style.transform = 'translateY(-20px)'; t.style.transition = 'all 0.3s';
+            setTimeout(() => t.remove(), 300);
+        }, 3000);
+    }
+    
+    // Check URL parameters to see if we need to auto-open a specific post's details
+    function checkUrlForPostDetails() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const viewPostId = urlParams.get('view_post');
+
+        if (viewPostId) {
+            // Check if the post ID from the URL actually exists in our fetched data
+            const targetPost = allPosts.find(p => p.id === viewPostId);
+            
+            if (targetPost) {
+                // Open the modal
+                openDetails(viewPostId);
+                
+                // Clean up the URL so that if the admin refreshes the page, it doesn't pop open again
+                window.history.replaceState({}, document.title, window.location.pathname);
+            } else {
+                showToast("Requested post could not be found.", "error");
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
